@@ -1,37 +1,47 @@
-from pyexpat import model
+import os
 
+from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_openai import ChatOpenAI
-from tools import web_search , scrape_url 
-from dotenv import load_dotenv
+
+from tools import web_search, scrape_url
 
 load_dotenv()
 
-#model setup 
-llm =ChatGoogleGenerativeAI(
-    model="gemini-3.5-flash"
+# Get Google API key
+google_api_key = os.getenv("GOOGLE_API_KEY")
+
+# If running on Streamlit Cloud, read the key from Streamlit Secrets
+if not google_api_key:
+    import streamlit as st
+    google_api_key = st.secrets.get("GOOGLE_API_KEY")
+
+if not google_api_key:
+    raise ValueError("GOOGLE_API_KEY is missing. Check your Streamlit Secrets.")
+
+# Model setup
+llm = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash",
+    google_api_key=google_api_key
 )
-#1st agent 
+
+# 1st agent - Search agent
 def build_search_agent():
     return create_agent(
-        model = llm,
-        tools= [web_search]
+        model=llm,
+        tools=[web_search]
     )
 
-#2nd agent 
-
+# 2nd agent - Reader agent
 def build_reader_agent():
     return create_agent(
-        model = llm,
-        tools = [scrape_url]
+        model=llm,
+        tools=[scrape_url]
     )
 
-
-#writer chain 
-
+# Writer chain
 writer_prompt = ChatPromptTemplate.from_messages([
     ("system", "You are an expert research writer. Write clear, structured and insightful reports."),
     ("human", """Write a detailed research report on the topic below.
@@ -52,10 +62,9 @@ Be detailed, factual and professional."""),
 
 writer_chain = writer_prompt | llm | StrOutputParser()
 
-#critic_chain 
-
+# Critic chain
 critic_prompt = ChatPromptTemplate.from_messages([
-     ("system", "You are a sharp and constructive research critic. Be honest and specific."),
+    ("system", "You are a sharp and constructive research critic. Be honest and specific."),
     ("human", """Review the research report below and evaluate it strictly.
 
 Report:
